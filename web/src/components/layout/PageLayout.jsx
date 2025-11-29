@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import HeaderBar from './headerbar';
 import { Layout } from '@douyinfe/semi-ui';
-import SiderBar from './SiderBar';
+import NewSidebar from './NewSidebar';
 import App from '../../App';
 import FooterBar from './Footer';
 import { ToastContainer } from 'react-toastify';
@@ -37,13 +37,13 @@ import {
 import { UserContext } from '../../context/User';
 import { StatusContext } from '../../context/Status';
 import { useLocation } from 'react-router-dom';
-const { Sider, Content, Header } = Layout;
+const { Content, Header } = Layout;
 
 const PageLayout = () => {
   const [, userDispatch] = useContext(UserContext);
   const [, statusDispatch] = useContext(StatusContext);
   const isMobile = useIsMobile();
-  const [collapsed, , setCollapsed] = useSidebarCollapsed();
+  const [collapsed, toggleCollapsed, setCollapsed] = useSidebarCollapsed();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { i18n } = useTranslation();
   const location = useLocation();
@@ -152,24 +152,23 @@ const PageLayout = () => {
         }}
       >
         {showSider && (
-          <Sider
+          <div
             style={{
               position: 'fixed',
               left: 0,
               top: '64px',
               zIndex: 99,
-              border: 'none',
-              paddingRight: '0',
               height: 'calc(100vh - 64px)',
-              width: 'var(--sidebar-current-width)',
             }}
           >
-            <SiderBar
+            <NewSidebar
+              collapsed={collapsed}
+              onToggleCollapsed={toggleCollapsed}
               onNavigate={() => {
                 if (isMobile) setDrawerOpen(false);
               }}
             />
-          </Sider>
+          </div>
         )}
         <Layout
           style={{
