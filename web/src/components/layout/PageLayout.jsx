@@ -43,7 +43,7 @@ const PageLayout = () => {
   const [, userDispatch] = useContext(UserContext);
   const [, statusDispatch] = useContext(StatusContext);
   const isMobile = useIsMobile();
-  const [collapsed, toggleCollapsed, setCollapsed] = useSidebarCollapsed();
+  const [collapsed, , setCollapsed] = useSidebarCollapsed();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { i18n } = useTranslation();
   const location = useLocation();
@@ -162,8 +162,8 @@ const PageLayout = () => {
             }}
           >
             <NewSidebar
-              collapsed={collapsed}
-              onToggleCollapsed={toggleCollapsed}
+              mobileOpen={drawerOpen}
+              onMobileToggle={setDrawerOpen}
               onNavigate={() => {
                 if (isMobile) setDrawerOpen(false);
               }}

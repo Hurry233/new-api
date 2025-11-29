@@ -18,15 +18,15 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Sidebar, SidebarBody, SidebarLink } from '@/components/ui/sidebar';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
+import { useIsMobile } from '../../hooks/common/useIsMobile';
+import { useSidebarCollapsed } from '../../hooks/common/useSidebarCollapsed';
+import { useSidebar as useSidebarModules } from '../../hooks/common/useSidebar';
 import { getLucideIcon } from '../../helpers/render';
-import { ChevronLeft } from 'lucide-react';
-import { useSidebar } from '../../hooks/common/useSidebar';
-import { useMinimumLoadingTime } from '../../hooks/common/useMinimumLoadingTime';
 import { isAdmin, isRoot, showError } from '../../helpers';
 import { cn } from '@/lib/utils';
-import { motion, AnimatePresence } from 'framer-motion';
 
 const routerMap = {
   home: '/',
@@ -47,94 +47,61 @@ const routerMap = {
   personal: '/console/personal',
 };
 
-const SidebarLink = ({ item, isSelected, isCollapsed, onClick }) => {
-  const textColor = isSelected
-    ? 'text-blue-600 dark:text-blue-400'
-    : 'text-gray-700 dark:text-gray-300';
-  const bgColor = isSelected
-    ? 'bg-blue-50 dark:bg-blue-900/20'
-    : 'hover:bg-gray-100 dark:hover:bg-gray-800/50';
-
-  return (
-    <Link
-      to={item.to}
-      onClick={onClick}
-      className={cn(
-        'flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 group relative',
-        bgColor,
-        textColor,
-        'hover:shadow-sm'
-      )}
-    >
-      <div className='flex-shrink-0 w-5 h-5 flex items-center justify-center'>
-        {getLucideIcon(item.itemKey, isSelected)}
-      </div>
-      <AnimatePresence mode='wait'>
-        {!isCollapsed && (
-          <motion.span
-            initial={{ opacity: 0, width: 0 }}
-            animate={{ opacity: 1, width: 'auto' }}
-            exit={{ opacity: 0, width: 0 }}
-            transition={{ duration: 0.2 }}
-            className='text-sm font-medium whitespace-nowrap overflow-hidden'
-          >
-            {item.text}
-          </motion.span>
-        )}
-      </AnimatePresence>
-      {isSelected && (
-        <motion.div
-          layoutId='sidebar-indicator'
-          className='absolute left-0 w-1 h-8 bg-blue-600 dark:bg-blue-400 rounded-r-full'
-          transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-        />
-      )}
-    </Link>
-  );
-};
-
-const SidebarSection = ({ title, items, isCollapsed, selectedKey, onNavigate }) => {
-  if (items.length === 0) return null;
-
-  return (
-    <div className='mb-6'>
-      {!isCollapsed && title && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className='px-3 mb-2 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider'
-        >
-          {title}
-        </motion.div>
-      )}
-      <div className='space-y-1'>
-        {items.map((item) => (
-          <SidebarLink
-            key={item.itemKey}
-            item={item}
-            isSelected={selectedKey === item.itemKey}
-            isCollapsed={isCollapsed}
-            onClick={onNavigate}
-          />
-        ))}
-      </div>
-    </div>
-  );
-};
-
-const NewSidebar = ({ onNavigate = () => {}, collapsed = false, onToggleCollapsed = () => {} }) => {
+const NewSidebar = ({
+  onNavigate = () => {},
+  mobileOpen = false,
+  onMobileToggle = () => {},
+}) => {
   const { t } = useTranslation();
+  const isMobile = useIsMobile();
+  const location = useLocation();
+  const [collapsed, , setCollapsed] = useSidebarCollapsed();
+
+  const [desktopOpen, setDesktopOpen] = useState(!collapsed);
+
+  const effectiveOpen = isMobile ? mobileOpen : desktopOpen;
+
   const {
     isModuleVisible,
     hasSectionVisibleModules,
     loading: sidebarLoading,
-  } = useSidebar();
+  } = useSidebarModules();
 
-  const showSkeleton = useMinimumLoadingTime(sidebarLoading, 200);
   const [selectedKey, setSelectedKey] = useState('home');
   const [chatItems, setChatItems] = useState([]);
-  const location = useLocation();
   const [routerMapState, setRouterMapState] = useState(routerMap);
+
+  const handleSetOpen = (value) => {
+    if (isMobile) {
+      onMobileToggle(value);
+    } else {
+      setDesktopOpen(value);
+      setCollapsed(!value);
+    }
+  };
+
+  useEffect(() => {
+    if (!isMobile) {
+      setDesktopOpen(!collapsed);
+    }
+  }, [collapsed, isMobile]);
+
+  useEffect(() => {
+    if (!isMobile) {
+      document.documentElement.style.setProperty(
+        '--sidebar-current-width',
+        desktopOpen ? '300px' : '60px'
+      );
+      document.body.classList.toggle('sidebar-collapsed', !desktopOpen);
+    } else {
+      document.documentElement.style.setProperty('--sidebar-current-width', '0px');
+      if (mobileOpen) {
+        document.body.classList.remove('sidebar-collapsed');
+      } else {
+        document.body.classList.add('sidebar-collapsed');
+      }
+    }
+  }, [desktopOpen, isMobile, mobileOpen]);
 
   const workspaceItems = useMemo(() => {
     const items = [
@@ -301,23 +268,54 @@ const NewSidebar = ({ onNavigate = () => {}, collapsed = false, onToggleCollapse
     }
   }, [location.pathname, routerMapState]);
 
-  useEffect(() => {
-    if (collapsed) {
-      document.body.classList.add('sidebar-collapsed');
-      document.documentElement.style.setProperty('--sidebar-current-width', '64px');
-    } else {
-      document.body.classList.remove('sidebar-collapsed');
-      document.documentElement.style.setProperty('--sidebar-current-width', '260px');
+  const handleNavigate = () => {
+    if (isMobile) {
+      onMobileToggle(false);
     }
-  }, [collapsed]);
+    onNavigate();
+  };
 
-  if (showSkeleton) {
+  const renderNavItem = (item) => {
+    const isActive = selectedKey === item.itemKey;
     return (
-      <div className='h-full w-full bg-white dark:bg-gray-900 p-4 space-y-4 animate-pulse'>
+      <SidebarLink
+        key={item.itemKey}
+        link={{
+          label: item.text,
+          href: item.to,
+          icon: getLucideIcon(item.itemKey, isActive),
+        }}
+        className={cn(
+          'px-3 py-2 rounded-lg transition-colors',
+          isActive &&
+            'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'
+        )}
+        onClick={handleNavigate}
+      />
+    );
+  };
+
+  const renderSection = (title, items) => {
+    if (items.length === 0) return null;
+    return (
+      <div className='mb-4'>
+        {effectiveOpen && title && (
+          <div className='px-3 mb-2 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider'>
+            {title}
+          </div>
+        )}
+        <div className='space-y-1'>{items.map((item) => renderNavItem(item))}</div>
+      </div>
+    );
+  };
+
+  if (sidebarLoading) {
+    return (
+      <div className='h-full w-full bg-neutral-100 dark:bg-neutral-800 p-4 space-y-4'>
         {Array.from({ length: 6 }).map((_, idx) => (
           <div
             key={idx}
-            className='h-10 rounded-2xl bg-gray-200 dark:bg-gray-800'
+            className='h-10 rounded-lg bg-neutral-200 dark:bg-neutral-700 animate-pulse'
           ></div>
         ))}
       </div>
@@ -325,98 +323,35 @@ const NewSidebar = ({ onNavigate = () => {}, collapsed = false, onToggleCollapse
   }
 
   return (
-    <motion.div
-      initial={false}
-      animate={{
-        width: collapsed ? '64px' : '260px',
-      }}
-      transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
-      className={cn(
-        'h-full flex flex-col bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800',
-        'relative overflow-hidden'
-      )}
-    >
-      {/* 主要内容区域 */}
-      <div className='flex-1 overflow-y-auto overflow-x-hidden py-4 px-2 scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-700'>
-        {/* 聊天区域 */}
-        {hasSectionVisibleModules('chat') && (
-          <SidebarSection
-            title={t('聊天')}
-            items={chatMenuItems}
-            isCollapsed={collapsed}
-            selectedKey={selectedKey}
-            onNavigate={onNavigate}
-          />
-        )}
-
-        {/* 控制台区域 */}
-        {hasSectionVisibleModules('console') && (
-          <SidebarSection
-            title={t('控制台')}
-            items={workspaceItems}
-            isCollapsed={collapsed}
-            selectedKey={selectedKey}
-            onNavigate={onNavigate}
-          />
-        )}
-
-        {/* 个人中心区域 */}
-        {hasSectionVisibleModules('personal') && (
-          <SidebarSection
-            title={t('个人中心')}
-            items={financeItems}
-            isCollapsed={collapsed}
-            selectedKey={selectedKey}
-            onNavigate={onNavigate}
-          />
-        )}
-
-        {/* 管理员区域 */}
-        {isAdmin() && hasSectionVisibleModules('admin') && (
-          <SidebarSection
-            title={t('管理员')}
-            items={adminItems}
-            isCollapsed={collapsed}
-            selectedKey={selectedKey}
-            onNavigate={onNavigate}
-          />
-        )}
-      </div>
-
-      {/* 底部折叠按钮 */}
-      <div className='p-2 border-t border-gray-200 dark:border-gray-800'>
-        <button
-          onClick={onToggleCollapsed}
-          className={cn(
-            'w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg',
-            'bg-gray-50 dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800',
-            'text-gray-700 dark:text-gray-300 transition-all duration-200',
-            'group'
-          )}
-        >
-          <motion.div
-            animate={{ rotate: collapsed ? 180 : 0 }}
-            transition={{ duration: 0.3 }}
-            className='flex-shrink-0'
-          >
-            <ChevronLeft size={18} strokeWidth={2.5} />
-          </motion.div>
-          <AnimatePresence mode='wait'>
-            {!collapsed && (
-              <motion.span
-                initial={{ opacity: 0, width: 0 }}
-                animate={{ opacity: 1, width: 'auto' }}
-                exit={{ opacity: 0, width: 0 }}
-                transition={{ duration: 0.2 }}
-                className='text-sm font-medium whitespace-nowrap overflow-hidden'
-              >
-                {t('收起侧边栏')}
-              </motion.span>
+    <Sidebar open={effectiveOpen} setOpen={handleSetOpen}>
+      <SidebarBody className='justify-between gap-4'>
+        <div className='flex flex-col flex-1 overflow-y-auto overflow-x-hidden'>
+          {/* Logo placeholder - you can customize this */}
+          <div className='mb-6'>
+            {effectiveOpen ? (
+              <div className='px-3 text-lg font-bold text-neutral-800 dark:text-neutral-200'>
+                {t('New API')}
+              </div>
+            ) : (
+              <div className='w-8 h-8 bg-blue-600 rounded-lg mx-auto'></div>
             )}
-          </AnimatePresence>
-        </button>
-      </div>
-    </motion.div>
+          </div>
+
+          {/* Navigation sections */}
+          <div className='space-y-2'>
+            {hasSectionVisibleModules('chat') &&
+              renderSection(t('聊天'), chatMenuItems)}
+            {hasSectionVisibleModules('console') &&
+              renderSection(t('控制台'), workspaceItems)}
+            {hasSectionVisibleModules('personal') &&
+              renderSection(t('个人中心'), financeItems)}
+            {isAdmin() &&
+              hasSectionVisibleModules('admin') &&
+              renderSection(t('管理员'), adminItems)}
+          </div>
+        </div>
+      </SidebarBody>
+    </Sidebar>
   );
 };
 
