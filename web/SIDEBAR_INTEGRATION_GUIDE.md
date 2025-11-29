@@ -45,6 +45,7 @@ The new sidebar component has been successfully integrated into this project wit
 
 2. **`package.json`**
    - Added `framer-motion` dependency (v12.23.24)
+   - Added `antd` dependency (v5.23.0) - required peer dependency for `@lobehub/icons`
 
 ## 🚀 Quick Start
 

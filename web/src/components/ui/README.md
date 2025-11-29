@@ -49,6 +49,7 @@ This project is configured with:
 - `lucide-react` - For icons
 - `clsx` - For className utilities
 - `react-router-dom` - For navigation
+- `antd` - Required peer dependency for `@lobehub/icons`
 
 ### ⚙️ Setting up `shadcn/ui`
 
